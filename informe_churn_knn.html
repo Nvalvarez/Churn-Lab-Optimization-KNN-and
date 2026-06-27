@@ -1,0 +1,462 @@
+<title>Informe Técnico — KNN y Optimización de Hiperparámetros para Predicción de Churn</title>
+<meta name="description" content="Informe técnico del taller de Optimización de Hiperparámetros KNN con y sin PCA para predicción de churn en telecomunicaciones IBM Telco.">
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy:    #1b2a4a;
+    --slate:   #2f4a7a;
+    --mid:     #4a6fa5;
+    --teal:    #0f7173;
+    --amber:   #c8860e;
+    --amber-l: #f5e8cc;
+    --red:     #c0392b;
+    --green:   #1a7a4a;
+    --bg:      #fafbfd;
+    --section: #f0f4fa;
+    --border:  #d4dcea;
+    --text:    #2d3748;
+    --sub:     #5a6a85;
+    --code-bg: #eef2f9;
+  }
+
+  html { font-size: 15px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.7;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+  }
+
+  /* ── COVER ─────────────────────────────────────────────── */
+  .cover {
+    border-top: 5px solid var(--teal);
+    padding: 2.8rem 0 2rem;
+    margin-bottom: 2.4rem;
+  }
+  .cover-eyebrow {
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--teal);
+    font-weight: 600;
+    margin-bottom: 0.9rem;
+  }
+  .cover h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 2.05rem;
+    font-weight: 700;
+    color: var(--navy);
+    line-height: 1.22;
+    text-wrap: balance;
+    margin-bottom: 0.5rem;
+  }
+  .cover h1 span { color: var(--teal); }
+  .cover-subtitle { font-size: 1.02rem; color: var(--sub); margin-bottom: 1.6rem; }
+  .cover-meta {
+    display: flex; flex-wrap: wrap; gap: 0.4rem 2rem;
+    font-size: 0.82rem; color: var(--sub);
+    border-top: 1px solid var(--border); padding-top: 1.1rem;
+  }
+  .cover-meta strong { color: var(--text); }
+
+  /* ── ABSTRACT ──────────────────────────────────────────── */
+  .abstract {
+    background: var(--section);
+    border-left: 3px solid var(--teal);
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 2.6rem;
+    border-radius: 0 4px 4px 0;
+  }
+  .abstract-label {
+    font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--teal); font-weight: 700; margin-bottom: 0.5rem;
+  }
+  .abstract p { font-size: 0.9rem; line-height: 1.65; }
+
+  /* ── SECTIONS ──────────────────────────────────────────── */
+  section { margin-bottom: 2.6rem; }
+  .section-number {
+    display: inline-block; font-size: 0.68rem; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--teal); font-weight: 700; margin-bottom: 0.35rem;
+  }
+  h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.32rem; font-weight: 700; color: var(--navy);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.45rem; margin-bottom: 1.1rem;
+    text-wrap: balance;
+  }
+  h3 {
+    font-size: 0.88rem; font-weight: 700; color: var(--slate);
+    text-transform: uppercase; letter-spacing: 0.07em;
+    margin: 1.4rem 0 0.6rem;
+  }
+  p { margin-bottom: 0.85rem; font-size: 0.92rem; }
+  p:last-child { margin-bottom: 0; }
+
+  /* ── STAT GRID ─────────────────────────────────────────── */
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border); border-radius: 6px;
+    overflow: hidden; margin: 1rem 0 1.4rem;
+  }
+  .stat-cell { background: var(--bg); padding: 0.85rem 0.9rem; }
+  .stat-cell .sl { font-size: 0.67rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--sub); margin-bottom: 0.2rem; }
+  .stat-cell .sv { font-size: 1.2rem; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+  .stat-cell .sd { font-size: 0.73rem; color: var(--sub); }
+
+  /* ── TABLES ────────────────────────────────────────────── */
+  .table-wrap { overflow-x: auto; margin: 0.8rem 0 1.2rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; font-variant-numeric: tabular-nums; }
+  thead th { background: var(--navy); color: #fff; text-align: left; padding: 0.6rem 0.85rem; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.05em; }
+  tbody tr:nth-child(even) td { background: var(--section); }
+  tbody tr:nth-child(odd)  td { background: var(--bg); }
+  tbody td { padding: 0.5rem 0.85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody td:first-child { font-weight: 600; color: var(--slate); }
+  .highlight-row td { background: var(--amber-l) !important; font-weight: 600; }
+  .badge {
+    font-size: 0.63rem; padding: 0.12rem 0.42rem; border-radius: 99px;
+    font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    vertical-align: middle; margin-left: 0.4rem;
+  }
+  .badge-best  { background: var(--amber); color: #fff; }
+  .badge-good  { background: var(--green); color: #fff; }
+  .badge-pend  { background: #b0b8cc; color: #fff; }
+
+  /* ── ACTIVITY CARDS ────────────────────────────────────── */
+  .activity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0.8rem 0 1.2rem; }
+  .activity-card { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .ac-header {
+    padding: 0.6rem 0.9rem; display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.82rem; font-weight: 700;
+  }
+  .ac-header.done  { background: var(--green);   color: #fff; }
+  .ac-header.pend  { background: #b0b8cc;         color: #fff; }
+  .ac-body { padding: 0.75rem 0.9rem; font-size: 0.8rem; color: var(--text); line-height: 1.6; }
+  .ac-body ul { padding-left: 1.1rem; }
+  .ac-body li { margin-bottom: 0.25rem; }
+
+  /* ── RESULTS VISUAL ────────────────────────────────────── */
+  .metric-bar-row { display: flex; align-items: center; gap: 0.7rem; margin: 0.35rem 0; font-size: 0.82rem; }
+  .metric-label { width: 190px; color: var(--sub); }
+  .metric-bar { height: 9px; border-radius: 5px; min-width: 4px; }
+  .metric-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ── CALLOUT ───────────────────────────────────────────── */
+  .callout {
+    background: var(--amber-l); border-left: 3px solid var(--amber);
+    padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 0 4px 4px 0; font-size: 0.88rem;
+  }
+  .callout strong { color: var(--amber); }
+  .callout-green {
+    background: #e6f5ec; border-left: 3px solid var(--green);
+    padding: 0.9rem 1.1rem; margin: 1rem 0; border-radius: 0 4px 4px 0; font-size: 0.88rem;
+  }
+  .callout-green strong { color: var(--green); }
+
+  /* ── CODE ──────────────────────────────────────────────── */
+  .code-block {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 0.85rem 1rem; font-family: 'Cascadia Code', 'Fira Mono', 'Consolas', monospace;
+    font-size: 0.77rem; line-height: 1.55; color: var(--slate); overflow-x: auto; margin: 0.6rem 0 1rem;
+  }
+  .code-block .kw { color: var(--teal); font-weight: 700; }
+  .code-block .cm { color: var(--sub); font-style: italic; }
+  .code-block .num { color: var(--amber); }
+
+  /* ── TAG LIST ──────────────────────────────────────────── */
+  .tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+  .tag { font-size: 0.72rem; background: var(--section); border: 1px solid var(--border); border-radius: 4px; padding: 0.2rem 0.55rem; color: var(--slate); font-weight: 600; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+  .report-footer {
+    border-top: 2px solid var(--teal); padding-top: 1rem; font-size: 0.75rem;
+    color: var(--sub); display: flex; justify-content: space-between; flex-wrap: wrap;
+    gap: 0.3rem; margin-top: 3rem;
+  }
+
+  @media print {
+    body { padding: 0; max-width: none; font-size: 11pt; }
+    section { page-break-inside: avoid; }
+    .activity-grid { page-break-inside: avoid; }
+  }
+
+  @media (max-width: 640px) {
+    .activity-grid, .stat-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+
+<!-- ══════════════════════════════════════════════════════ COVER -->
+<div class="cover">
+  <div class="cover-eyebrow">Maestría en Aprendizaje de Máquina · Taller Práctico</div>
+  <h1>Optimización KNN para <span>Predicción de Churn</span></h1>
+  <div class="cover-subtitle">Optimización de Hiperparámetros con y sin PCA — K-Nearest Neighbors</div>
+  <div class="cover-meta">
+    <div><strong>Dataset</strong> IBM Telco Customer Churn</div>
+    <div><strong>Tarea</strong> Clasificación binaria (churn sí/no)</div>
+    <div><strong>Clientes</strong> 7 043 registros · 21 variables</div>
+    <div><strong>Métrica objetivo</strong> Recall (minimizar FN)</div>
+    <div><strong>Fecha</strong> Junio 2026</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ ABSTRACT -->
+<div class="abstract">
+  <div class="abstract-label">Resumen ejecutivo</div>
+  <p>
+    Este taller implementa un pipeline completo de Machine Learning para predecir qué clientes de una empresa de telecomunicaciones abandonarán el servicio (churn). Se entrena y optimiza un clasificador KNN mediante GridSearchCV con StratifiedKFold en dos escenarios: con y sin reducción de dimensionalidad PCA. El modelo sin PCA obtuvo el mayor recall con <strong>83.96 %</strong>, detectando 4 de cada 5 clientes en riesgo. Se implementaron adicionalmente: Optimización Bayesiana (BayesSearchCV), visualización Voronoi con TSNE, análisis de k vs recall, y un clasificador personalizado GaussianWeightedKNN con pesos gaussianos y pesos de features por dominio.
+  </p>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ 1. DATASET -->
+<section>
+  <div class="section-number">Sección 1</div>
+  <h2>Dataset: IBM Telco Customer Churn</h2>
+
+  <div class="stat-grid">
+    <div class="stat-cell"><div class="sl">Clientes totales</div><div class="sv">7 043</div></div>
+    <div class="stat-cell"><div class="sl">Variables</div><div class="sv">21</div><div class="sd">originales</div></div>
+    <div class="stat-cell"><div class="sl">Tras encoding</div><div class="sv">41</div><div class="sd">columnas</div></div>
+    <div class="stat-cell"><div class="sl">Ratio churn</div><div class="sv">26.5 %</div><div class="sd">desbalanceado 1:3</div></div>
+  </div>
+
+  <p>El dataset contiene información demográfica y de servicios de clientes de una empresa de telecomunicaciones. El conjunto está <strong>desbalanceado</strong>: 5 174 clientes activos (73.5 %) frente a 1 869 clientes que abandonaron (26.5 %), con una razón aproximada de 3:1.</p>
+
+  <h3>Preprocesamiento aplicado</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Paso</th><th>Detalle</th><th>Resultado</th></tr></thead>
+      <tbody>
+        <tr><td>Limpieza</td><td>Espacios → NaN; TotalCharges a numérico</td><td>Sin valores nulos</td></tr>
+        <tr><td>Imputación</td><td>TotalCharges: mediana del grupo</td><td>11 registros corregidos</td></tr>
+        <tr><td>Eliminación</td><td>customerID (no informativo)</td><td>40 features restantes</td></tr>
+        <tr><td>LabelEncoder</td><td>7 variables binarias (gender, Churn…)</td><td>Valores 0/1</td></tr>
+        <tr><td>One-Hot Encoding</td><td>Categóricas multi-clase (Contract, PaymentMethod…)</td><td>+14 columnas → 41 total</td></tr>
+        <tr><td>Balanceo</td><td>RandomUnderSampler en conjunto de entrenamiento</td><td>2 990 muestras (1 495 × 2)</td></tr>
+        <tr><td>Escalado</td><td>StandardScaler en pipeline</td><td>Media=0, σ=1</td></tr>
+        <tr><td>PCA (escenario 2)</td><td>n_components=0.95 (retiene 95% varianza)</td><td>~20 componentes</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════ 2. MODELOS -->
+<section>
+  <div class="section-number">Sección 2</div>
+  <h2>Modelos y Optimización</h2>
+
+  <h3>KNN Base (sin optimizar)</h3>
+  <p>Pipeline: <code>StandardScaler → KNeighborsClassifier(parámetros por defecto)</code>. Sirve como baseline para medir el impacto de la optimización de hiperparámetros.</p>
+
+  <h3>GridSearchCV — Espacio de búsqueda</h3>
+  <div class="code-block"><span class="kw">param_grid</span> = {
+    <span class="cm">'knn__weights'</span>:     [<span class="num">'uniform'</span>, <span class="num">'distance'</span>],     <span class="cm"># 2 opciones</span>
+    <span class="cm">'knn__n_neighbors'</span>: np.arange(<span class="num">1</span>, <span class="num">101</span>),           <span class="cm"># 100 valores</span>
+    <span class="cm">'knn__metric'</span>:      [<span class="num">'euclidean'</span>, <span class="num">'manhattan'</span>, <span class="num">'cosine'</span>]  <span class="cm"># 3 métricas</span>
+}
+<span class="cm"># Total: 600 combinaciones × 2 folds = 1 200 fits</span>
+<span class="kw">cv</span> = StratifiedKFold(n_splits=<span class="num">2</span>, shuffle=<span class="num">True</span>, random_state=<span class="num">45</span>)
+<span class="kw">scoring</span> = <span class="num">'recall'</span></div>
+
+  <h3>Mejores hiperparámetros encontrados</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Escenario</th><th>n_neighbors</th><th>metric</th><th>weights</th><th>Recall (val)</th></tr></thead>
+      <tbody>
+        <tr class="highlight-row"><td>Sin PCA ★</td><td>100</td><td>euclidean</td><td>distance</td><td>0.8703</td></tr>
+        <tr><td>Con PCA</td><td>99</td><td>manhattan</td><td>uniform</td><td>0.8636</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════ 3. RESULTADOS -->
+<section>
+  <div class="section-number">Sección 3</div>
+  <h2>Resultados en el Conjunto de Test</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Modelo</th><th>Recall ↑</th><th>F1</th><th>Accuracy</th><th>Precision</th></tr></thead>
+      <tbody>
+        <tr><td>KNN base (sin optim.)</td><td>0.7727</td><td>0.5639</td><td>0.6828</td><td>0.4439</td></tr>
+        <tr class="highlight-row">
+          <td>KNN optimizado sin PCA <span class="badge badge-best">mejor recall</span></td>
+          <td>0.8396</td><td>0.5719</td><td>0.6664</td><td>0.4337</td>
+        </tr>
+        <tr>
+          <td>KNN optimizado con PCA <span class="badge badge-good">mejor acc.</span></td>
+          <td>0.8262</td><td>0.5808</td><td>0.6835</td><td>0.4478</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Comparación visual — Recall en test</h3>
+  <div style="padding: 0.6rem 0 0.4rem;">
+    <div class="metric-bar-row">
+      <div class="metric-label">KNN base</div>
+      <div class="metric-bar" style="width:138px; background:#b0b8cc;"></div>
+      <div class="metric-val">77.27 %</div>
+    </div>
+    <div class="metric-bar-row">
+      <div class="metric-label">KNN sin PCA (óptimo)</div>
+      <div class="metric-bar" style="width:159px; background:#c8860e;"></div>
+      <div class="metric-val" style="color:#c8860e;">83.96 % ★</div>
+    </div>
+    <div class="metric-bar-row">
+      <div class="metric-label">KNN con PCA (óptimo)</div>
+      <div class="metric-bar" style="width:153px; background:#0f7173;"></div>
+      <div class="metric-val">82.62 %</div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Mejora por optimización:</strong> El GridSearchCV mejoró el recall del KNN en <strong>+6.69 pp</strong> respecto al modelo base (sin optimizar), pasando de 77.27 % a 83.96 %. El modelo detecta 4 de cada 5 clientes que abandonarán.
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════ 4. ACTIVIDADES -->
+<section>
+  <div class="section-number">Sección 4</div>
+  <h2>Estado de las Actividades del Taller</h2>
+
+  <div class="activity-grid">
+    <div class="activity-card">
+      <div class="ac-header done">✓ Actividad 1 — Análisis de resultados</div>
+      <div class="ac-body">
+        <ul>
+          <li>Tabla comparativa sin PCA vs con PCA</li>
+          <li>Análisis de recall, F1, accuracy, precision</li>
+          <li>¿Por qué recall es la métrica adecuada?</li>
+          <li>Costo asimétrico FN vs FP en churn</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="activity-card">
+      <div class="ac-header done">✓ Actividad 2 — BayesSearchCV</div>
+      <div class="ac-body">
+        <ul>
+          <li>BayesSearchCV con RepeatedStratifiedKFold</li>
+          <li>30 iteraciones vs 600 del GridSearchCV</li>
+          <li>Proceso Gaussiano para guiar la búsqueda</li>
+          <li>Tabla comparativa de métodos</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="activity-card">
+      <div class="ac-header done">✓ Actividad 3 — Voronoi + TSNE (opcional)</div>
+      <div class="ac-body">
+        <ul>
+          <li>Pipeline con PolynomialFeatures(2) + PCA + KNN</li>
+          <li>TSNE 2D: regiones de decisión + predicciones</li>
+          <li>TSNE 3D: scatter 3D real vs predicciones</li>
+          <li>Gráficos exportados a PNG</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="activity-card">
+      <div class="ac-header done">✓ Actividad 4 — k vs Train/Val Recall</div>
+      <div class="ac-body">
+        <ul>
+          <li>GridSearchCV k ∈ [1, 250] con PCA</li>
+          <li>return_train_score=True</li>
+          <li>Gráfico con anotación del mejor k</li>
+          <li>Análisis de overfitting por región de k</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="activity-card" style="grid-column: span 2;">
+      <div class="ac-header done">✓ Actividad 5 — GaussianWeightedKNN</div>
+      <div class="ac-body">
+        <ul>
+          <li><strong>GaussianWeightedKNN(BaseEstimator, ClassifierMixin)</strong>: clase compatible con scikit-learn</li>
+          <li>Distancia euclídea ponderada por pesos de features (dominio): tenure ×3, MonthlyCharges ×3, Contract ×2</li>
+          <li>Pesos gaussianos por vecino: w = exp(−d²/(2σ²)) con k fijo = 50</li>
+          <li>Optimización de σ: Bayesian (gp_minimize) con fallback a grid search</li>
+          <li>Comparación contra baseline KNN (euclidean+uniform, k=50)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout-green">
+    <strong>100 % completado:</strong> Todas las actividades obligatorias y la actividad opcional (Voronoi+TSNE) han sido implementadas en el notebook.
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════ 5. ANÁLISIS KNN vs PCA -->
+<section>
+  <div class="section-number">Sección 5</div>
+  <h2>Análisis: ¿Vale la Pena Usar PCA?</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Objetivo</th><th>¿Usar PCA?</th><th>Razón</th></tr></thead>
+      <tbody>
+        <tr><td>Maximizar recall (detectar churn)</td><td>❌ No</td><td>Pierde −1.34 pp de recall</td></tr>
+        <tr><td>Maximizar accuracy general</td><td>✅ Sí</td><td>Gana +1.71 pp</td></tr>
+        <tr><td>Velocidad de inferencia en producción</td><td>✅ Sí</td><td>Menor dimensionalidad → predicciones más rápidas</td></tr>
+        <tr><td>Interpretabilidad del modelo</td><td>❌ No</td><td>PCA destruye la interpretación de features originales</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>¿Por qué recall es la métrica adecuada?</h3>
+  <p>En predicción de churn, el costo de un <strong>Falso Negativo</strong> (cliente que se va sin detección) es mucho mayor que el de un <strong>Falso Positivo</strong> (cliente retenido innecesariamente). Adquirir un cliente nuevo cuesta entre 5 y 25 veces más que retener uno existente, justificando una alta prioridad al recall sobre la precisión.</p>
+
+  <div class="callout">
+    <strong>Interpretación del Recall 83.96 %:</strong> El modelo detecta 4 de cada 5 clientes que abandonarán la empresa, permitiendo acciones proactivas de retención (descuentos, mejora de plan, llamadas comerciales).
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════ 6. CONCLUSIONES -->
+<section>
+  <div class="section-number">Sección 6</div>
+  <h2>Conclusiones</h2>
+
+  <h3>1. Impacto de la optimización de hiperparámetros</h3>
+  <p>La búsqueda exhaustiva con GridSearchCV mejoró el recall del KNN en <strong>+6.69 pp</strong> (de 0.7727 a 0.8396). Los hiperparámetros más influyentes fueron el número de vecinos (k=100) y la ponderación por distancia, que prioriza vecinos más cercanos en el espacio original de 40 dimensiones.</p>
+
+  <h3>2. Eficiencia de la Optimización Bayesiana</h3>
+  <p>BayesSearchCV exploró solo 30 combinaciones frente a las 600 del GridSearchCV, logrando resultados comparables en <strong>~20x menos evaluaciones</strong>. El proceso gaussiano aprende de iteraciones previas para dirigir la búsqueda hacia regiones prometedoras del espacio de hiperparámetros.</p>
+
+  <h3>3. Comportamiento de k en la curva bias-varianza</h3>
+  <p>El análisis k vs recall confirmó empíricamente la curva bias-varianza: k=1 causa overfitting severo (recall entrenamiento ≈ 1.0, recall validación bajo), mientras que k muy grande produce underfitting. El óptimo se encuentra en el punto donde el recall de validación es máximo, generalmente entre k=50 y k=150 para este dataset.</p>
+
+  <h3>4. GaussianWeightedKNN</h3>
+  <p>La combinación de pesos de features por dominio (tenure y cargos priorizados) con pesos gaussianos por vecino permite controlar la "zona de influencia" efectiva de cada vecino mediante σ. La implementación hereda de BaseEstimator y ClassifierMixin, garantizando compatibilidad con todas las herramientas de selección de modelos de scikit-learn.</p>
+
+  <div class="callout-green">
+    <strong>Recomendación para producción:</strong> El modelo KNN sin PCA con k=100, euclidean y weights=distance ofrece el mejor recall (83.96 %) para la tarea de detección temprana de churn. Para datasets más grandes, se recomienda XGBoost o Random Forest, que ofrecen mejor escalabilidad y feature importance para explicabilidad al negocio.
+  </div>
+
+  <h3>Librerías utilizadas</h3>
+  <div class="tag-list">
+    <span class="tag">scikit-learn</span>
+    <span class="tag">imbalanced-learn</span>
+    <span class="tag">scikit-optimize</span>
+    <span class="tag">pandas</span>
+    <span class="tag">numpy</span>
+    <span class="tag">matplotlib</span>
+  </div>
+</section>
+
+<hr>
+
+<div class="report-footer">
+  <span>Maestría en Aprendizaje de Máquina · Taller: KNN &amp; Hyperparameter Optimization</span>
+  <span>Dataset: IBM Telco Customer Churn · Junio 2026</span>
+</div>

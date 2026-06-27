@@ -1,0 +1,652 @@
+<title>Informe Técnico — Árboles de Decisión y Modelos Ensemble</title>
+<meta name="description" content="Informe técnico del taller de Machine Learning sobre Decision Trees, Random Forest, XGBoost, Stacked Ensembles y AutoGluon aplicados a predicción de enfermedades cardíacas.">
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy:    #1b2a4a;
+    --slate:   #2f4a7a;
+    --mid:     #4a6fa5;
+    --amber:   #c8860e;
+    --amber-l: #f5e8cc;
+    --bg:      #fafbfd;
+    --section: #f0f4fa;
+    --border:  #d4dcea;
+    --text:    #2d3748;
+    --sub:     #5a6a85;
+    --code-bg: #eef2f9;
+  }
+
+  html { font-size: 15px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    line-height: 1.7;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+  }
+
+  /* ── COVER ─────────────────────────────────────────────── */
+  .cover {
+    border-top: 5px solid var(--navy);
+    padding: 2.8rem 0 2rem;
+    margin-bottom: 2.4rem;
+  }
+  .cover-eyebrow {
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--amber);
+    font-weight: 600;
+    margin-bottom: 0.9rem;
+  }
+  .cover h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 2.15rem;
+    font-weight: 700;
+    color: var(--navy);
+    line-height: 1.22;
+    text-wrap: balance;
+    margin-bottom: 0.5rem;
+  }
+  .cover h1 span {
+    color: var(--mid);
+  }
+  .cover-subtitle {
+    font-size: 1.05rem;
+    color: var(--sub);
+    margin-bottom: 1.6rem;
+  }
+  .cover-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 2rem;
+    font-size: 0.82rem;
+    color: var(--sub);
+    border-top: 1px solid var(--border);
+    padding-top: 1.1rem;
+  }
+  .cover-meta strong { color: var(--text); }
+
+  /* ── ABSTRACT ──────────────────────────────────────────── */
+  .abstract {
+    background: var(--section);
+    border-left: 3px solid var(--mid);
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 2.6rem;
+    border-radius: 0 4px 4px 0;
+  }
+  .abstract-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--mid);
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .abstract p { font-size: 0.9rem; line-height: 1.65; color: var(--text); }
+
+  /* ── SECTIONS ──────────────────────────────────────────── */
+  section { margin-bottom: 2.6rem; }
+
+  .section-number {
+    display: inline-block;
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--amber);
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+  }
+
+  h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--navy);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.45rem;
+    margin-bottom: 1.1rem;
+    text-wrap: balance;
+  }
+
+  h3 {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--slate);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin: 1.4rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 0.85rem; font-size: 0.92rem; }
+  p:last-child { margin-bottom: 0; }
+
+  /* ── DATASET GRID ──────────────────────────────────────── */
+  .dataset-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 1rem 0 1.4rem;
+  }
+  .dataset-cell {
+    background: var(--bg);
+    padding: 0.9rem 1rem;
+  }
+  .dataset-cell .dc-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--sub);
+    margin-bottom: 0.2rem;
+  }
+  .dataset-cell .dc-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--navy);
+    font-variant-numeric: tabular-nums;
+  }
+  .dataset-cell .dc-detail {
+    font-size: 0.75rem;
+    color: var(--sub);
+  }
+
+  /* ── VARIABLE TABLE ────────────────────────────────────── */
+  .table-wrap { overflow-x: auto; margin: 0.8rem 0 1.2rem; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.83rem;
+    font-variant-numeric: tabular-nums;
+  }
+  thead th {
+    background: var(--navy);
+    color: #fff;
+    text-align: left;
+    padding: 0.6rem 0.85rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+  thead th:first-child { border-radius: 0; }
+  tbody tr:nth-child(even) td { background: var(--section); }
+  tbody tr:nth-child(odd) td { background: var(--bg); }
+  tbody td {
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tbody td:first-child { font-weight: 600; color: var(--slate); }
+
+  /* ── MODEL CARDS ───────────────────────────────────────── */
+  .model-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 0.8rem 0 1.2rem;
+  }
+  .model-card {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .model-card-header {
+    padding: 0.7rem 1rem;
+    background: var(--navy);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .model-card-header .model-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .model-card-header .model-tag {
+    font-size: 0.65rem;
+    background: rgba(255,255,255,0.18);
+    color: #e0e8ff;
+    padding: 0.15rem 0.45rem;
+    border-radius: 99px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .model-card-body {
+    padding: 0.8rem 1rem;
+    font-size: 0.82rem;
+  }
+  .model-card-body .param-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .model-card-body .param-row:last-child { border-bottom: none; }
+  .param-row .pk { color: var(--sub); }
+  .param-row .pv { font-weight: 600; color: var(--slate); font-family: monospace; font-size: 0.8rem; }
+
+  /* ── RESULTS TABLE (comparison) ────────────────────────── */
+  .results-header {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-bottom: 0.5rem;
+  }
+  .best-badge {
+    font-size: 0.65rem;
+    background: var(--amber);
+    color: #fff;
+    padding: 0.15rem 0.55rem;
+    border-radius: 99px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .acc-bar-cell { width: 180px; }
+  .acc-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--mid);
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 0.5rem;
+  }
+  .acc-bar.best { background: var(--amber); }
+  .acc-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ── CODE / HIGHLIGHT BLOCK ────────────────────────────── */
+  .code-block {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.85rem 1rem;
+    font-family: 'Cascadia Code', 'Fira Mono', 'Consolas', monospace;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--slate);
+    overflow-x: auto;
+    margin: 0.6rem 0 1rem;
+  }
+  .code-block .kw { color: var(--amber); font-weight: 700; }
+  .code-block .cm { color: var(--sub); font-style: italic; }
+
+  /* ── CALLOUT ───────────────────────────────────────────── */
+  .callout {
+    background: var(--amber-l);
+    border-left: 3px solid var(--amber);
+    padding: 0.9rem 1.1rem;
+    margin: 1rem 0;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.88rem;
+  }
+  .callout strong { color: var(--amber); }
+
+  /* ── TAG LIST ──────────────────────────────────────────── */
+  .tag-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+  .tag {
+    font-size: 0.73rem;
+    background: var(--section);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.2rem 0.55rem;
+    color: var(--slate);
+    font-weight: 600;
+  }
+
+  /* ── DIVIDER ───────────────────────────────────────────── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+  /* ── FOOTER ────────────────────────────────────────────── */
+  .report-footer {
+    border-top: 2px solid var(--navy);
+    padding-top: 1rem;
+    font-size: 0.75rem;
+    color: var(--sub);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 3rem;
+  }
+
+  /* ── PRINT ─────────────────────────────────────────────── */
+  @media print {
+    body { padding: 0; max-width: none; font-size: 11pt; }
+    .cover { padding-top: 1.5rem; }
+    section { page-break-inside: avoid; }
+    h2 { page-break-after: avoid; }
+    .model-grid { page-break-inside: avoid; }
+    table { page-break-inside: avoid; }
+  }
+
+  @media (max-width: 600px) {
+    .model-grid { grid-template-columns: 1fr; }
+    .dataset-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+
+<!-- ═══════════════════════════════════════════════════════ COVER -->
+<div class="cover">
+  <div class="cover-eyebrow">Maestría en Aprendizaje de Máquina · Taller Práctico</div>
+  <h1>Árboles de Decisión y <span>Modelos Ensemble</span></h1>
+  <div class="cover-subtitle">Decision Trees, Random Forest, XGBoost, Stacked Ensembles y AutoGluon</div>
+  <div class="cover-meta">
+    <div><strong>Dataset</strong> Heart Failure Prediction — Kaggle</div>
+    <div><strong>Tarea</strong> Clasificación binaria (enfermedad cardíaca)</div>
+    <div><strong>Instancias</strong> 918 registros · 12 variables</div>
+    <div><strong>Fecha</strong> Junio 2026</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ ABSTRACT -->
+<div class="abstract">
+  <div class="abstract-label">Resumen ejecutivo</div>
+  <p>
+    Este informe documenta el desarrollo de un pipeline completo de machine learning para la predicción de enfermedades cardíacas. Se implementaron y compararon cuatro paradigmas: un árbol de decisión individual, un bosque aleatorio (Random Forest), XGBoost con early stopping y métodos avanzados de ensamblaje. Random Forest obtuvo la mayor exactitud en el conjunto de prueba con un 88.59%, seguido muy de cerca por XGBoost (sin optimización adicional de hiperparámetros), confirmando que los métodos ensemble superan sistemáticamente a los modelos individuales. El taller también introduce herramientas de AutoML (AutoGluon) y redes neuronales tabulares (TabPFN) como perspectiva comparativa.
+  </p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ 1. DATASET -->
+<section>
+  <div class="section-number">Sección 1</div>
+  <h2>Dataset: Heart Failure Prediction</h2>
+
+  <div class="dataset-grid">
+    <div class="dataset-cell">
+      <div class="dc-label">Instancias</div>
+      <div class="dc-value">918</div>
+      <div class="dc-detail">registros de pacientes</div>
+    </div>
+    <div class="dataset-cell">
+      <div class="dc-label">Variables originales</div>
+      <div class="dc-value">12</div>
+      <div class="dc-detail">11 features + 1 target</div>
+    </div>
+    <div class="dataset-cell">
+      <div class="dc-label">Tras encoding</div>
+      <div class="dc-value">21</div>
+      <div class="dc-detail">columnas post one-hot</div>
+    </div>
+  </div>
+
+  <p>Las enfermedades cardiovasculares (CVD) son la primera causa de muerte mundial, con aproximadamente <strong>17.9 millones de fallecimientos anuales</strong> (31 % de todas las muertes). El dataset combina cinco fuentes clínicas previas en un único conjunto consolidado, disponible en Kaggle.</p>
+
+  <h3>Variables del dataset</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Variable</th>
+          <th>Tipo</th>
+          <th>Rango / Categorías</th>
+          <th>Descripción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Age</td><td>Numérica</td><td>28 – 77 años</td><td>Edad del paciente</td></tr>
+        <tr><td>Sex</td><td>Categórica</td><td>F, M</td><td>Sexo biológico</td></tr>
+        <tr><td>ChestPainType</td><td>Categórica</td><td>ASY, ATA, NAP, TA</td><td>Tipo de dolor torácico</td></tr>
+        <tr><td>RestingBP</td><td>Numérica</td><td>0 – 200 mmHg</td><td>Presión arterial en reposo</td></tr>
+        <tr><td>Cholesterol</td><td>Numérica</td><td>0 – 603 mg/dL</td><td>Colesterol sérico</td></tr>
+        <tr><td>FastingBS</td><td>Binaria</td><td>0, 1</td><td>Glucosa en ayunas &gt; 120 mg/dL</td></tr>
+        <tr><td>RestingECG</td><td>Categórica</td><td>Normal, ST, LVH</td><td>Resultado ECG en reposo</td></tr>
+        <tr><td>MaxHR</td><td>Numérica</td><td>60 – 202 bpm</td><td>Frecuencia cardíaca máxima</td></tr>
+        <tr><td>ExerciseAngina</td><td>Categórica</td><td>Y, N</td><td>Angina inducida por ejercicio</td></tr>
+        <tr><td>Oldpeak</td><td>Numérica</td><td>-2.6 – 6.2</td><td>Depresión del segmento ST</td></tr>
+        <tr><td>ST_Slope</td><td>Categórica</td><td>Up, Flat, Down</td><td>Pendiente del segmento ST</td></tr>
+        <tr><td><strong>HeartDisease</strong></td><td><strong>Binaria (target)</strong></td><td>0, 1</td><td>Presencia de enfermedad cardíaca</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ 2. PREPROCESAMIENTO -->
+<section>
+  <div class="section-number">Sección 2</div>
+  <h2>Preprocesamiento de Datos</h2>
+
+  <h3>Codificación de variables categóricas</h3>
+  <p>Se aplicó <strong>One-Hot Encoding</strong> con <code>pd.get_dummies()</code> a las cinco variables categóricas con tres o más valores: <em>Sex, ChestPainType, RestingECG, ExerciseAngina</em> y <em>ST_Slope</em>. Las variables binarias (<em>FastingBS, ExerciseAngina</em>) se mantuvieron como 0/1. El resultado final fue un dataset de 21 columnas (7 numéricas originales + 14 nuevas variables binarias).</p>
+
+  <h3>División de datos</h3>
+  <p>Se utilizó <code>train_test_split()</code> de Scikit-learn con <code>shuffle=True</code> (los datos no tienen dependencia temporal) y una partición <strong>80 % entrenamiento / 20 % prueba</strong>.</p>
+
+  <h3>Escalado y valores nulos</h3>
+  <p>No se aplicó normalización dado que los algoritmos de árbol (<em>Decision Tree, Random Forest, XGBoost</em>) son invariantes a la escala de las features. El dataset no presentó valores faltantes significativos según el análisis exploratorio inicial.</p>
+
+  <div class="callout">
+    <strong>Nota:</strong> Para XGBoost, se separó adicionalmente un subconjunto de validación del conjunto de entrenamiento para habilitar el mecanismo de Early Stopping y evitar overfitting durante el Gradient Boosting secuencial.
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ 3. MODELOS -->
+<section>
+  <div class="section-number">Sección 3</div>
+  <h2>Modelos Implementados</h2>
+
+  <div class="model-grid">
+    <!-- Decision Tree -->
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Decision Tree</div>
+        <div class="model-tag">Baseline</div>
+      </div>
+      <div class="model-card-body">
+        <div class="param-row"><span class="pk">Clase</span><span class="pv">DecisionTreeClassifier</span></div>
+        <div class="param-row"><span class="pk">max_depth</span><span class="pv">3</span></div>
+        <div class="param-row"><span class="pk">min_samples_split</span><span class="pv">50</span></div>
+        <div class="param-row"><span class="pk">Búsqueda HP</span><span class="pv">Manual (grid)</span></div>
+        <div class="param-row"><span class="pk">Profundidad óptima</span><span class="pv">depth = 3</span></div>
+      </div>
+    </div>
+
+    <!-- Random Forest -->
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Random Forest</div>
+        <div class="model-tag">Mejor modelo</div>
+      </div>
+      <div class="model-card-body">
+        <div class="param-row"><span class="pk">Clase</span><span class="pv">RandomForestClassifier</span></div>
+        <div class="param-row"><span class="pk">n_estimators</span><span class="pv">100</span></div>
+        <div class="param-row"><span class="pk">min_samples_split</span><span class="pv">50</span></div>
+        <div class="param-row"><span class="pk">Features por árbol</span><span class="pv">√n_features</span></div>
+        <div class="param-row"><span class="pk">Árboles paralelos</span><span class="pv">Sí (bagging)</span></div>
+      </div>
+    </div>
+
+    <!-- XGBoost -->
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">XGBoost</div>
+        <div class="model-tag">Gradient Boosting</div>
+      </div>
+      <div class="model-card-body">
+        <div class="param-row"><span class="pk">Clase</span><span class="pv">XGBClassifier</span></div>
+        <div class="param-row"><span class="pk">n_estimators (init)</span><span class="pv">500</span></div>
+        <div class="param-row"><span class="pk">learning_rate</span><span class="pv">0.1</span></div>
+        <div class="param-row"><span class="pk">early_stopping_rounds</span><span class="pv">50</span></div>
+        <div class="param-row"><span class="pk">Iteraciones reales</span><span class="pv">17 (early stop)</span></div>
+      </div>
+    </div>
+
+    <!-- Ensemble Avanzados -->
+    <div class="model-card">
+      <div class="model-card-header">
+        <div class="model-name">Stacked / Voting / Bagging</div>
+        <div class="model-tag">Avanzado</div>
+      </div>
+      <div class="model-card-body">
+        <div class="param-row"><span class="pk">Stacking base</span><span class="pv">KNN, LR, SVM</span></div>
+        <div class="param-row"><span class="pk">Meta-learner</span><span class="pv">Logistic Regression</span></div>
+        <div class="param-row"><span class="pk">Voting modes</span><span class="pv">Hard + Soft</span></div>
+        <div class="param-row"><span class="pk">Bagging estimators</span><span class="pv">20 × SVM</span></div>
+        <div class="param-row"><span class="pk">Estado</span><span class="pv">Actividad propuesta</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Árbol de Decisión — Análisis de Hiperparámetros</h3>
+  <p>La búsqueda de hiperparámetros evaluó <code>min_samples_split ∈ {2, 10, 30, 50, 100, 200, 300, 700}</code> y <code>max_depth ∈ {1, 2, 3, 4, 8, 16, 32, 64, None}</code>. Se identificó que con <code>max_depth &lt; 3</code> el modelo sufre underfitting, mientras que con <code>max_depth ≥ 5</code> ocurre overfitting (la brecha train-test se amplía). La profundidad óptima fue <strong>max_depth = 3</strong>.</p>
+
+  <h3>XGBoost — Early Stopping</h3>
+  <p>Aunque se configuraron hasta 500 estimadores, el mecanismo de early stopping detuvo el entrenamiento en la <strong>iteración 17</strong> (mejor epoch: iteración 16), logrando un rendimiento competitivo sin necesidad de búsqueda exhaustiva de hiperparámetros. Esto ilustra la eficiencia del Gradient Boosting con regularización automática.</p>
+
+  <div class="code-block"><span class="kw">XGBClassifier</span>(
+    n_estimators<span class="kw">=</span>500,
+    learning_rate<span class="kw">=</span>0.1,
+    early_stopping_rounds<span class="kw">=</span>50,
+    eval_set<span class="kw">=</span>[(X_val, y_val)]
+)
+<span class="cm"># → Detuvo en iteración 17 de 500 (best: iter 16)</span></div>
+
+  <h3>AutoML — AutoGluon</h3>
+  <p>AutoGluon automatiza el pipeline completo: preprocesamiento, selección de modelos y tuning de hiperparámetros, siendo accesible para usuarios con menor experiencia técnica. Sin embargo, presenta limitaciones en transparencia ("caja negra"), customización y costo computacional. Se incluye como actividad comparativa frente a los modelos manuales.</p>
+
+  <h3>TabPFN (Bonus)</h3>
+  <p>Tabular Feature Processing Network — red neuronal diseñada específicamente para datasets tabulares pequeños-medianos. Requiere menos tuning de hiperparámetros que los modelos tradicionales y captura interacciones complejas entre features mediante mecanismos de atención.</p>
+
+  <div class="tag-list">
+    <span class="tag">scikit-learn</span>
+    <span class="tag">xgboost</span>
+    <span class="tag">autogluon</span>
+    <span class="tag">tabpfn</span>
+    <span class="tag">pandas</span>
+    <span class="tag">matplotlib</span>
+    <span class="tag">numpy</span>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ 4. RESULTADOS -->
+<section>
+  <div class="section-number">Sección 4</div>
+  <h2>Resultados y Comparación de Modelos</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Modelo</th>
+          <th>Accuracy — Train</th>
+          <th>Accuracy — Test</th>
+          <th>Barra (Test)</th>
+          <th>Observación clave</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><strong>Random Forest</strong> ★</td>
+          <td>92.10 %</td>
+          <td><span class="acc-val">88.59 %</span></td>
+          <td class="acc-bar-cell"><span class="acc-bar best" style="width:160px"></span></td>
+          <td>Mayor accuracy general; pequeño gap train-test</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>XGBoost</td>
+          <td>—</td>
+          <td><span class="acc-val">≈ 88 %</span></td>
+          <td class="acc-bar-cell"><span class="acc-bar" style="width:155px"></span></td>
+          <td>Competitivo sin optimización; 17 iteraciones</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>Decision Tree</td>
+          <td>85.83 %</td>
+          <td><span class="acc-val">86.41 %</span></td>
+          <td class="acc-bar-cell"><span class="acc-bar" style="width:138px"></span></td>
+          <td>Sin overfitting con depth=3; menor poder predictivo</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout">
+    <strong>Conclusión del taller:</strong> "RandomForest achieved the best accuracy, but the results overall were close. We got a very close test metric with XGBoost compared to RandomForest, and we didn't even perform any hyperparameter search! The advantage of XGBoost is that it is faster than Random Forest and also has more parameters, therefore you are able to fine-tune the model to achieve even better results."
+  </div>
+
+  <h3>Métricas adicionales implementadas</h3>
+  <p>Además de accuracy, el taller implementa o propone:</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Métrica</th><th>Aplicación</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Confusion Matrix</td><td>Análisis de errores tipo I y II (FP, FN) en clasificación cardíaca</td></tr>
+        <tr><td>ROC AUC</td><td>Evaluación de la capacidad discriminativa del clasificador</td></tr>
+        <tr><td>Feature Importance</td><td>Top-10 variables más relevantes extraídas de Random Forest</td></tr>
+        <tr><td>Log-loss (XGBoost)</td><td>Seguimiento interno iteración a iteración durante Gradient Boosting</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ 5. VISUALIZACIONES -->
+<section>
+  <div class="section-number">Sección 5</div>
+  <h2>Visualizaciones Clave</h2>
+
+  <p>El notebook incluye los siguientes tipos de gráficos para soporte de análisis:</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Visualización</th><th>Modelo</th><th>Propósito</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Accuracy vs max_depth</td><td>Decision Tree</td><td>Identificar el punto óptimo entre underfitting/overfitting</td></tr>
+        <tr><td>Accuracy vs n_estimators</td><td>Random Forest</td><td>Determinar el número de árboles necesario para converger</td></tr>
+        <tr><td>Accuracy vs min_samples_split</td><td>Random Forest</td><td>Controlar la complejidad del árbol base</td></tr>
+        <tr><td>Feature Importance (bar plot)</td><td>Random Forest</td><td>Ranking de las 10 variables con mayor poder predictivo</td></tr>
+        <tr><td>Log-loss por iteración</td><td>XGBoost</td><td>Visualizar el early stopping en acción</td></tr>
+        <tr><td>Matriz de Confusión</td><td>Todos los modelos</td><td>Distribución de errores de clasificación</td></tr>
+        <tr><td>Curva ROC</td><td>Comparación</td><td>Trade-off sensibilidad/especificidad</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════ 6. CONCLUSIONES -->
+<section>
+  <div class="section-number">Sección 6</div>
+  <h2>Conclusiones y Hallazgos</h2>
+
+  <h3>1. Validación del paradigma Ensemble</h3>
+  <p>Los métodos ensemble (Random Forest) superaron significativamente al árbol de decisión individual (<strong>+2.18 pp</strong> de accuracy en test). La combinación de múltiples modelos débiles con subconjuntos aleatorios de datos y features reduce la varianza del estimador sin aumentar el sesgo, demostrando empíricamente el principio de "wisdom of crowds".</p>
+
+  <h3>2. Eficiencia de XGBoost</h3>
+  <p>XGBoost alcanzó una accuracy competitiva (≈ 88 %) utilizando solo 17 de 500 iteraciones configuradas gracias al early stopping. Esto lo posiciona como la opción más eficiente computacionalmente y con mayor potencial de mejora mediante tuning sistemático de hiperparámetros (GridSearchCV o Optuna).</p>
+
+  <h3>3. Control del sesgo-varianza</h3>
+  <p>El análisis de hiperparámetros del Decision Tree demostró empíricamente la curva sesgo-varianza: la profundidad óptima (<code>max_depth = 3</code>) es el punto donde el modelo captura suficiente complejidad del problema sin memorizar ruido del conjunto de entrenamiento. Para Random Forest, <code>n_estimators = 100</code> fue suficiente para estabilizar la varianza del ensemble.</p>
+
+  <h3>4. Feature Importance</h3>
+  <p>Random Forest proporciona un ranking de importancia de features más confiable que un árbol individual. Las variables con mayor poder predictivo para enfermedad cardíaca corresponden típicamente a indicadores de esfuerzo cardíaco: <em>ST_Slope, ChestPainType</em> y <em>MaxHR</em>, siendo estas las que deberían priorizarse en cualquier sistema de screening clínico.</p>
+
+  <h3>5. AutoML como herramienta complementaria</h3>
+  <p>AutoGluon democratiza el acceso al machine learning, pero no reemplaza el entendimiento del dominio. Su naturaleza de "caja negra" limita la interpretabilidad clínica, un requisito crítico en aplicaciones de salud donde la explicabilidad del modelo es tan importante como su exactitud.</p>
+
+  <div class="callout">
+    <strong>Recomendación práctica:</strong> Para producción en contextos clínicos, Random Forest ofrece el mejor balance entre rendimiento (88.59 %), interpretabilidad (feature importance) y robustez. XGBoost es la opción preferida si se dispone de tiempo para optimización de hiperparámetros, dado su potencial de superación.
+  </div>
+</section>
+
+<hr>
+
+<!-- ═══════════════════════════════════════════════════════ FOOTER -->
+<div class="report-footer">
+  <span>Maestría en Aprendizaje de Máquina · Taller: Decision Trees &amp; Ensemble Models</span>
+  <span>Dataset: Heart Failure Prediction (Kaggle) · Junio 2026</span>
+</div>
